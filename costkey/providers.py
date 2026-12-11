@@ -70,7 +70,6 @@ _EXACT_HOSTS: dict[str, str] = {
     "api.voyageai.com": Provider.VOYAGE.value,
     "api.jina.ai": Provider.JINA.value,
     "api.tavily.com": Provider.TAVILY.value,
-    "rumik.ai": Provider.RUMIK.value,
     # AI gateways: labelled by the gateway, never relabelled to the upstream.
     "api.portkey.ai": "portkey",
     "oai.helicone.ai": "helicone",
@@ -84,9 +83,21 @@ _SUFFIX_HOSTS: tuple[tuple[str, str], ...] = (
     (".services.ai.azure.com", Provider.OPENAI.value),
     (".cognitiveservices.azure.com", Provider.OPENAI.value),
     ("-aiplatform.googleapis.com", Provider.GOOGLE.value),
+)
+
+# Hostname suffixes whose API hosts are captured: the first label is `api` or
+# ends in `-api` (api.elevenlabs.io, api.eu.residency.elevenlabs.io,
+# silk-api.rumik.ai). The provider's website (rumik.ai, www.elevenlabs.io) is
+# not: an app may fetch a page or a logo from it, which is not a model call.
+_API_SUFFIX_HOSTS: tuple[tuple[str, str], ...] = (
     (".elevenlabs.io", Provider.ELEVENLABS.value),
     (".rumik.ai", Provider.RUMIK.value),
 )
+
+
+def _is_api_host(host: str) -> bool:
+    first_label = host.split(".")[0]
+    return first_label == "api" or first_label.endswith("-api")
 
 _OLLAMA_HOSTS = frozenset({"localhost", "127.0.0.1"})
 
@@ -113,6 +124,9 @@ def match_provider(url: str) -> str | None:
         return label
     for suffix, suffix_label in _SUFFIX_HOSTS:
         if host.endswith(suffix):
+            return suffix_label
+    for suffix, suffix_label in _API_SUFFIX_HOSTS:
+        if host.endswith(suffix) and _is_api_host(host):
             return suffix_label
     if host == "api.cloudflare.com" and "/ai/" in (parsed.path or ""):
         return Provider.CLOUDFLARE.value
