@@ -448,10 +448,51 @@ records the pages themselves, as video, next to these calls.
 
 ## Evals
 
-Label calls Good or Bad into a dataset in the console, then test a new model
-or prompt on them before you switch. `run_eval` runs in your environment,
-with your own keys: CostKey never holds your provider keys. It reads the
-dataset with a personal access token (`COSTKEY_API_TOKEN`, from Settings, MCP
+Write the questions you care about and the answers you expect under
+**Datasets** in the console, then connect your agent or workflow from a script
+that stays running:
+
+```py
+import costkey
+
+costkey.init()
+costkey.serve_evals(  # needs CostKey server 0.7.46 or later
+    {
+        "support-agent": lambda item: support_agent.ask(item.text),
+        "order-workflow": lambda item: run_order_workflow(item.input),
+    },
+    judge=judge,  # optional: judge(prompt) -> str, a call to any model of yours
+)
+```
+
+While it runs, **Run eval** on a dataset lists both targets. A run sends each
+case to your function here and shows every answer next to the expected one.
+
+- **Your code and keys stay with you.** The process asks CostKey for work over
+  outbound HTTPS, so it can run on a laptop or in a private network.
+- **Token.** Set `COSTKEY_API_TOKEN` to a token that can run evals. The
+  **Run eval** panel creates one.
+- `item.text` is the question. `item.input` is the case's full input, such as
+  the JSON a workflow takes.
+- **Scoring.** With a `judge`, answers are compared with the expected text by
+  meaning. Without one, the answer must contain the expected text. If a case
+  expects JSON, the answer must have those fields and values.
+- A target can also be a `costkey.EvalTarget(task, description=, score=, judge=,
+  configuration=, concurrency=)`. `configuration`, such as
+  `{"model": ..., "prompt": "v3"}`, is shown on its runs.
+- Any connected process that serves the target can take a run. Use another
+  name on your laptop, such as `support-agent-dev`.
+- Targets may be coroutines. Inside an async app, run
+  `costkey.serve_evals_async(...)` as a task; cancel it to stop.
+
+### From a script or CI
+
+`run_eval` runs a dataset once and returns the results. It takes the same
+`judge`. It also replays calls you labelled Good or Bad, to test a new model or
+prompt before you switch. To fail a build, check both `summary.failed` and
+`summary.errors`: a case the judge couldn't score is an error, not a failure.
+
+It also runs in your environment, with your own keys. It reads the dataset with a personal access token (`COSTKEY_API_TOKEN`, from Settings, MCP
 & coding agents), runs your task on every item in its own trace, scores each
 answer, and reports the run. The console shows the pass rate and what the
 candidate cost next to the original calls.
@@ -506,6 +547,7 @@ config and captures them like any other provider.
 | `costkey.span(name, kind=..., **options)` | A span of any kind |
 | `costkey.start_trace(name=None, trace_id=None)` | Group calls into one trace |
 | `costkey.start_execution(name, kind="batch", execution_id=None)` | Group repeatable work with a fresh invocation ID |
+| `costkey.serve_evals(targets, judge=None)` | Let people run evals on your agents and workflows from the console (`serve_evals_async` for async code) |
 | `costkey.run_eval(dataset, task, **options)` | Run a task on a labelled dataset and score it (`run_eval_async` for async code) |
 | `costkey.record_usage(...)` | Report external usage exactly as passed (delta or cumulative) |
 | `costkey.record_livekit_usage(update, ...)` | Send a raw LiveKit usage snapshot |
