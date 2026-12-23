@@ -28,6 +28,7 @@ from costkey.evals import (
     run_eval,
     run_eval_async,
 )
+from costkey.eval_server import EvalTarget, serve_evals, serve_evals_async
 from costkey.livekit import record_livekit_usage, record_livekit_session_usage
 
 from costkey.version import __version__
@@ -51,6 +52,9 @@ __all__ = [
     "SpanHandle",
     "run_eval",
     "run_eval_async",
+    "serve_evals",
+    "serve_evals_async",
+    "EvalTarget",
     "default_eval_score",
     "EvalItem",
     "EvalVerdict",
